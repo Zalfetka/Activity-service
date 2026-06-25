@@ -7,6 +7,5 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 public interface ActivityCaloriesRepo extends JpaRepository<ActivityCalories, Long> {
-    Optional<ActivityCalories> findByUserId (Long userId);
     Optional<ActivityCalories> findByUserIdAndDate (Long userId, LocalDate date);
 }

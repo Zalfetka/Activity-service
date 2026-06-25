@@ -6,9 +6,11 @@ import com.example.caloriesBurnedCalorie.entity.KafkaMessageLogEntity;
 import com.example.caloriesBurnedCalorie.entity.ListOfActivities;
 import com.example.caloriesBurnedCalorie.enums.Status;
 import com.example.caloriesBurnedCalorie.exceptions.ActivityNotFoundException;
+import com.example.caloriesBurnedCalorie.exceptions.UserNotFoundException;
 import com.example.caloriesBurnedCalorie.kafka.UserProducer;
 import com.example.caloriesBurnedCalorie.repositories.ActivityCaloriesRepo;
 import com.example.caloriesBurnedCalorie.repositories.ActivityRepo;
+import com.example.caloriesBurnedCalorie.repositories.CalorieMongoRepo;
 import com.example.caloriesBurnedCalorie.repositories.KafkaMessageLogRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,6 +38,7 @@ public class ActivityTrackingService {
     private final UserProducer userProducer;
     private final KafkaMessageLogRepository kafkaMessageLogRepo;
     private final ObjectMapper objectMapper;
+    private final CalorieMongoRepo calorieMongoRepo;
 
     @Transactional
     public CalorieDifferenceResponse addCaloriesAndGetDifference(Long userId, ActivityIntakeBatchRequest request) throws JsonProcessingException {
@@ -61,6 +64,12 @@ public class ActivityTrackingService {
             activityCalories.setCalories(activityCalories.getCalories() + result);
         }
         activityCaloriesRepo.save(activityCalories);
+        DailyCaloriesMongo mongoDoc = new DailyCaloriesMongo();
+        mongoDoc.setId(UUID.randomUUID().toString());
+        mongoDoc.setUserId(user.getUserId());
+        mongoDoc.setDate(LocalDate.now());
+        mongoDoc.setCalories(activityCalories.getCalories());
+        calorieMongoRepo.save(mongoDoc);
         userProducer.send(buildEvent (userId, activityCalories));
         return buildFullResponse (activityCalories);
     }
@@ -117,5 +126,10 @@ public class ActivityTrackingService {
         } catch (Exception e) {
             throw new RuntimeException("JSON serialization error", e);
         }
+    }
+
+    public ActivityCalories getDailyCalories(Long userId, LocalDate date) {
+        return activityCaloriesRepo.findByUserIdAndDate(userId,date)
+                .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
     }
 }
